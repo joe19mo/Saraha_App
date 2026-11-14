@@ -51,6 +51,11 @@ const userSchema = new mongoose.Schema({
     enum:["system","google"],
     default:"system"
    },
+   role:{
+    type:String,
+    enum:["user","admin"],
+    default:"user"
+   },
    isConfirmed:{
         type: Boolean,
         default:false

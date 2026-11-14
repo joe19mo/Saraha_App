@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-const ENCRYPTION_KEY = Buffer.from("12333456789012345678901234567890"); // Must be 256 bits (32 characters)
-const IV_LENGTH = 16; // For AES, the IV is always 16 bytes
+const ENCRYPTION_KEY = Buffer.from("12333456789012345678901234567890"); 
+const IV_LENGTH = 16; 
 
 export function Encrypt(plainText) {
     const iv = crypto.randomBytes (IV_LENGTH);
