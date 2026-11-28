@@ -46,6 +46,7 @@ const userSchema = new mongoose.Schema({
     type:String
 },
    profileImage:String,
+   coverImages:[String],
    provider:{
     type:String,
     enum:["system","google"],
@@ -59,6 +60,14 @@ const userSchema = new mongoose.Schema({
    isConfirmed:{
         type: Boolean,
         default:false
+   },
+   nationalId:{
+    type:String,
+    trim:true
+   },
+   changeCredentialTime:{
+    type:Date,
+    default:null
    }
 },{
     timestamps:true,

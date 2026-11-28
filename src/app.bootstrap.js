@@ -1,6 +1,7 @@
 import express from "express";
 import multer from "multer";
 import ConnectionDB from "../DB/connectionDB.js";
+import connectRedis from "./common/cache/redis.connection.js";
 import userRouter from "../modules/users/user.controller.js";
 import cors from "cors";
 
@@ -8,6 +9,7 @@ const app = express();
 const port = 3000;
 
 await ConnectionDB();
+await connectRedis();
 
 const bootstrap = async () => {
   app.use(cors());

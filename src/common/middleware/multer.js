@@ -64,7 +64,7 @@ export const diskUpload = ({ folder = "general", allowed = "image" } = {}) => {
 
 
 /**
- * memoryUpload factory
+ * 
  * @param {"image"|"document"|"video"|string[]} [allowed="image"]
  */
 export const memoryUpload = ({ allowed = "image" } = {}) => {

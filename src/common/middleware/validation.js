@@ -7,7 +7,7 @@ const joiWithBuffer = joi.extend((joi) => ({
 }));
 
 /**
- * Validation middleware factory
+ * 
  * @param {Object} schema  — 
  * 
  */

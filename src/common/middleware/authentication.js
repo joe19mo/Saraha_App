@@ -30,6 +30,13 @@ export const authentication = async (req, res, next) => {
       throw new Error("User not found :(", { cause: 404 });
     }
 
+    if (user.changeCredentialTime) {
+      const tokenIssuedAt = decoded.iat * 1000; 
+      if (tokenIssuedAt < user.changeCredentialTime.getTime()) {
+        throw new Error("Token expired due to credential change, please login again", { cause: 401 });
+      }
+    }
+
     req.user = user;
     next();
   } catch (error) {

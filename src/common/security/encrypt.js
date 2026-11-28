@@ -16,7 +16,6 @@ export function Encrypt(plainText) {
 
 
 
-// Decrypt function
 export function Decrypt(text) {
 
     const [ivHex, encryptedText] = text.split(':');
