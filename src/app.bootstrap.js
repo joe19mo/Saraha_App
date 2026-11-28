@@ -3,10 +3,12 @@ import multer from "multer";
 import ConnectionDB from "../DB/connectionDB.js";
 import connectRedis from "./common/cache/redis.connection.js";
 import userRouter from "../modules/users/user.controller.js";
+import messageRouter from "../modules/messages/message.controller.js";
+import { config } from "./config/config.js";
 import cors from "cors";
 
 const app = express();
-const port = 3000;
+const port = config.port;
 
 await ConnectionDB();
 await connectRedis();
@@ -23,6 +25,7 @@ const bootstrap = async () => {
     res.status(200).json({ message: "welcome on saraha app :)" })
   );
   app.use("/users", userRouter);
+  app.use("/messages", messageRouter);
 
   app.use("/{*path}", (req, res, next) => {
     next(

@@ -5,11 +5,15 @@ import { Hash, Compare } from "../../src/common/security/hash.js";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 import * as cacheService from "../../src/common/cache/cache.service.js";
+import { config } from "../../src/config/config.js";
+import { generateOtp, sendOtpInBackground } from "../../src/common/utils/otp.js";
+import { sendEmail } from "../../src/common/email/sendEmail.js";
+import { confirmEmailTemplate } from "../../src/common/email/email.template.js";
 
 const client = new OAuth2Client();
 
-const ACCESS_SECRET = "yousef123";
-const REFRESH_SECRET = "mohamed123";
+const ACCESS_SECRET = config.jwt.accessSecret;
+const REFRESH_SECRET = config.jwt.refreshSecret;
 
 export const signUp = async (req, res, next) => {
   try {
@@ -25,6 +29,8 @@ export const signUp = async (req, res, next) => {
 
   
     const profileImage = req.file ? req.file.path.replace(/\\/g, "/") : undefined;
+    const otp = generateOtp();
+    const otpExpiresAt = new Date(Date.now() + config.otp.expiresInMinutes * 60 * 1000);
 
     const user = await dbService.create({
       model: userModel,
@@ -37,10 +43,14 @@ export const signUp = async (req, res, next) => {
         gender,
         phone: phone ? Encrypt(phone) : undefined,
         profileImage,
+        otp: await Hash(otp),
+        otpExpiresAt,
       },
     });
 
-    return res.status(201).json({ message: "Done!", user });
+    sendOtpInBackground({ to: email.toLowerCase(), otp, type: "confirm" });
+
+    return res.status(201).json({ message: "Done! OTP sent to your email.", user });
   } catch (error) {
     next(error);
   }
@@ -99,11 +109,18 @@ export const signIn = async (req, res, next) => {
 
     const user = await dbService.findOne({
       model: userModel,
-      filter: { email: email.toLowerCase() },
+      filter: {
+        email: email.toLowerCase(),
+        isConfirmed: { $exists: true },
+      },
     });
 
     if (!user) {
       throw new Error("Email not found :(", { cause: 404 });
+    }
+
+    if (!user.isConfirmed) {
+      throw new Error("Please confirm your email first", { cause: 403 });
     }
 
     if (!(await Compare(password, user.password))) {
@@ -633,6 +650,215 @@ export const logoutAndClearCache = async (req, res, next) => {
         tokensInvalidated: true,
         cachedKeysDeleted: deletedCount,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const sendOtp = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    const user = await dbService.findOne({
+      model: userModel,
+      filter: {
+        email: email.toLowerCase(),
+        isConfirmed: { $exists: true },
+      },
+    });
+
+    if (!user) {
+      throw new Error("User not found :(", { cause: 404 });
+    }
+
+    if (user.isConfirmed) {
+      throw new Error("Email is already confirmed", { cause: 400 });
+    }
+
+    const otp = generateOtp();
+    const otpExpiresAt = new Date(Date.now() + config.otp.expiresInMinutes * 60 * 1000);
+
+    await dbService.findByIdAndUpdate({
+      model: userModel,
+      id: user._id,
+      update: {
+        otp: await Hash(otp),
+        otpExpiresAt,
+      },
+    });
+
+    await sendEmail({
+      to: user.email,
+      subject: "Confirm Your Email - OTP",
+      html: confirmEmailTemplate({ otp }),
+    });
+
+    return res.status(200).json({
+      message: "OTP sent to your email!",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const confirmEmail = async (req, res, next) => {
+  try {
+    const { email, otp } = req.body;
+
+    const user = await dbService.findOne({
+      model: userModel,
+      filter: {
+        email: email.toLowerCase(),
+        isConfirmed: false,
+        otp: { $exists: true, $ne: null },
+      },
+    });
+
+    if (!user) {
+      throw new Error("User not found or email already confirmed", { cause: 404 });
+    }
+
+    if (!user.otpExpiresAt || user.otpExpiresAt < new Date()) {
+      throw new Error("OTP has expired, please request a new one", { cause: 400 });
+    }
+
+    if (!(await Compare(otp, user.otp))) {
+      throw new Error("Invalid OTP", { cause: 400 });
+    }
+
+    await dbService.findByIdAndUpdate({
+      model: userModel,
+      id: user._id,
+      update: {
+        isConfirmed: true,
+        $unset: { otp: 1, otpExpiresAt: 1 },
+      },
+    });
+
+    return res.status(200).json({
+      message: "Email confirmed successfully!",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resendOtp = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    const user = await dbService.findOne({
+      model: userModel,
+      filter: {
+        email: email.toLowerCase(),
+        isConfirmed: false,
+      },
+    });
+
+    if (!user) {
+      throw new Error("User not found or email already confirmed", { cause: 404 });
+    }
+
+    const otp = generateOtp();
+    const otpExpiresAt = new Date(Date.now() + config.otp.expiresInMinutes * 60 * 1000);
+
+    await dbService.findByIdAndUpdate({
+      model: userModel,
+      id: user._id,
+      update: {
+        otp: await Hash(otp),
+        otpExpiresAt,
+      },
+    });
+
+    sendOtpInBackground({ to: user.email, otp, type: "confirm" });
+
+    return res.status(200).json({
+      message: "OTP resent to your email in background!",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const forgetPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    const user = await dbService.findOne({
+      model: userModel,
+      filter: {
+        email: email.toLowerCase(),
+        isConfirmed: { $exists: true, $eq: true },
+      },
+    });
+
+    if (!user) {
+      throw new Error("User not found or email not confirmed", { cause: 404 });
+    }
+
+    const otp = generateOtp();
+    const forgetPasswordOtpExpiresAt = new Date(
+      Date.now() + config.otp.expiresInMinutes * 60 * 1000
+    );
+
+    await dbService.findByIdAndUpdate({
+      model: userModel,
+      id: user._id,
+      update: {
+        forgetPasswordOtp: await Hash(otp),
+        forgetPasswordOtpExpiresAt,
+      },
+    });
+
+    sendOtpInBackground({ to: user.email, otp, type: "reset" });
+
+    return res.status(200).json({
+      message: "Password reset OTP sent to your email!",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    const user = await dbService.findOne({
+      model: userModel,
+      filter: {
+        email: email.toLowerCase(),
+        isConfirmed: { $exists: true, $eq: true },
+        forgetPasswordOtp: { $exists: true, $ne: null },
+      },
+    });
+
+    if (!user) {
+      throw new Error("User not found or no reset OTP requested", { cause: 404 });
+    }
+
+    if (!user.forgetPasswordOtpExpiresAt || user.forgetPasswordOtpExpiresAt < new Date()) {
+      throw new Error("Reset OTP has expired, please request a new one", { cause: 400 });
+    }
+
+    if (!(await Compare(otp, user.forgetPasswordOtp))) {
+      throw new Error("Invalid reset OTP", { cause: 400 });
+    }
+
+    await dbService.findByIdAndUpdate({
+      model: userModel,
+      id: user._id,
+      update: {
+        password: await Hash(newPassword),
+        changeCredentialTime: new Date(),
+        $unset: { forgetPasswordOtp: 1, forgetPasswordOtpExpiresAt: 1 },
+      },
+    });
+
+    return res.status(200).json({
+      message: "Password reset successfully! Please login with your new password.",
     });
   } catch (error) {
     next(error);

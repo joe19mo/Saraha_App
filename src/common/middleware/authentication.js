@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import * as dbService from "../../../DB/db.service.js";
 import userModel from "../../../DB/models/user.model.js";
+import { config } from "../../config/config.js";
 
 export const authentication = async (req, res, next) => {
   try {
@@ -15,7 +16,7 @@ export const authentication = async (req, res, next) => {
       ? authorization.split(" ")[1]
       : authorization;
 
-    const decoded = jwt.verify(token, "yousef123");
+    const decoded = jwt.verify(token, config.jwt.accessSecret);
 
     if (!decoded?.id) {
       throw new Error("Invalid token", { cause: 400 });

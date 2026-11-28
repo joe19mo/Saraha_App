@@ -1,4 +1,5 @@
 import joi from "joi";
+import { regexPatterns } from "../../src/common/utils/regex.js";
 
 
 export const signUpSchema = {
@@ -242,5 +243,71 @@ export const cacheKeySchema = {
     key: joi.string().min(1).max(255).required().messages({
       "any.required": "key param is required",
     }),
+  }),
+};
+
+export const sendOtpSchema = {
+  body: joi.object({
+    email: joi.string().pattern(regexPatterns.email).required().messages({
+      "any.required": "email is required",
+      "string.pattern.base": "Invalid email format",
+    }),
+  }),
+};
+
+export const confirmEmailSchema = {
+  body: joi.object({
+    email: joi.string().pattern(regexPatterns.email).required().messages({
+      "any.required": "email is required",
+      "string.pattern.base": "Invalid email format",
+    }),
+    otp: joi.string().pattern(regexPatterns.otp).required().messages({
+      "any.required": "otp is required",
+      "string.pattern.base": "otp must be exactly 6 digits",
+    }),
+  }),
+};
+
+export const resendOtpSchema = {
+  body: joi.object({
+    email: joi.string().pattern(regexPatterns.email).required().messages({
+      "any.required": "email is required",
+      "string.pattern.base": "Invalid email format",
+    }),
+  }),
+};
+
+export const forgetPasswordSchema = {
+  body: joi.object({
+    email: joi.string().pattern(regexPatterns.email).required().messages({
+      "any.required": "email is required",
+      "string.pattern.base": "Invalid email format",
+    }),
+  }),
+};
+
+export const resetPasswordSchema = {
+  body: joi.object({
+    email: joi.string().pattern(regexPatterns.email).required().messages({
+      "any.required": "email is required",
+      "string.pattern.base": "Invalid email format",
+    }),
+    otp: joi.string().pattern(regexPatterns.otp).required().messages({
+      "any.required": "otp is required",
+      "string.pattern.base": "otp must be exactly 6 digits",
+    }),
+    newPassword: joi.string().pattern(regexPatterns.password).required().messages({
+      "any.required": "newPassword is required",
+      "string.pattern.base":
+        "Password must be at least 8 characters and include uppercase, lowercase, number, and special character",
+    }),
+    cNewPassword: joi
+      .string()
+      .valid(joi.ref("newPassword"))
+      .required()
+      .messages({
+        "any.only": "cNewPassword must match newPassword",
+        "any.required": "cNewPassword is required",
+      }),
   }),
 };

@@ -19,6 +19,11 @@ import {
   cacheListSchema,
   cacheSetSchema,
   cacheKeySchema,
+  sendOtpSchema,
+  confirmEmailSchema,
+  resendOtpSchema,
+  forgetPasswordSchema,
+  resetPasswordSchema,
 } from "./user.validation.js";
 
 const userRouter = Router();
@@ -226,6 +231,36 @@ userRouter.post(
   authentication,
   authorization(["admin", "user"]),
   US.logoutAndClearCache
+);
+
+userRouter.post(
+  "/auth/send-otp",
+  Validation(sendOtpSchema),
+  US.sendOtp
+);
+
+userRouter.post(
+  "/auth/confirm-email",
+  Validation(confirmEmailSchema),
+  US.confirmEmail
+);
+
+userRouter.post(
+  "/auth/resend-otp",
+  Validation(resendOtpSchema),
+  US.resendOtp
+);
+
+userRouter.post(
+  "/auth/forget-password",
+  Validation(forgetPasswordSchema),
+  US.forgetPassword
+);
+
+userRouter.patch(
+  "/auth/reset-password",
+  Validation(resetPasswordSchema),
+  US.resetPassword
 );
 
 
